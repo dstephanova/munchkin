@@ -1070,7 +1070,7 @@ async function findBarcode(code) {
       // 3) ask the AI to find it online
       bc.status = "asking"; bc.product = p; if (state.view === "barcode") render();
       let ai = null;
-      try { ai = await askBarcode(code, { demo }); } catch { ai = null; }
+      try { ai = await keepAwake(() => askBarcode(code, { demo }), (r) => r ? `Found it: ${r.name} 🐱` : "Munchkin couldn't find that barcode online"); } catch { ai = null; }
       if (state.bc !== bc) return;
       if (ai) { found(ai); rememberProduct(ai); }
       else bc.status = p?.missing ? "nonutrition" : "notfound";
@@ -2031,6 +2031,21 @@ async function addOtherMeals(m, others, lastTurn) {
   if (added.length) toast(`Also added: ${added.join(", ")} 🐱`);
 }
 
+// On the phone app: keep Munchkin awake while the AI answers, so leaving the app doesn't cut it off.
+// Shows a quiet "Munchkin is thinking…" notification, and "it's ready" if you're not in the app when it lands.
+async function keepAwake(fn, doneText) {
+  const k = isNative() && window.Capacitor.Plugins?.KeepAlive;
+  if (k) {
+    try {
+      if (!localStorage.getItem("munchkin.notifAsked")) { localStorage.setItem("munchkin.notifAsked", "1"); k.askNotifications().catch(() => {}); }
+    } catch {}
+    try { await k.start({ text: "Munchkin is thinking… 🐱" }); } catch {}
+  }
+  let res;
+  try { res = await fn(); return res; }
+  finally { if (k) k.stop(res !== undefined && doneText ? { done: doneText(res) } : {}).catch(() => {}); }
+}
+
 async function runAI() {
   const m = state.meal;
   state.leftWhileSending = false;
@@ -2045,7 +2060,8 @@ async function runAI() {
   render(); scrollToEnd(); setAIStatus("Thinking…");
   try {
     const turns = m.chat.slice(-24);
-    const res = await askAI(turns, m.chat.length <= 24 && !m.photoFromChat ? m.photo : null, { demo, onStatus: setAIStatus, meal: { name: m.name, items: m.items, slot: m.slot, askOnly: !!m.askOnly }, myFoods: myFoodsForAI(), diary: await diaryForAI(m) });
+    const res = await keepAwake(async () => askAI(turns, m.chat.length <= 24 && !m.photoFromChat ? m.photo : null, { demo, onStatus: setAIStatus, meal: { name: m.name, items: m.items, slot: m.slot, askOnly: !!m.askOnly }, myFoods: myFoodsForAI(), diary: await diaryForAI(m) }),
+      (r) => r.items?.length && !m.askOnly ? `${r.name}: ${sumItems(r.items).calories} kcal is in your diary 🐱` : "Munchkin answered your question 🐱");
     stopAIStatus();
     m.chat.push({ role: "model", text: res.reply, sources: res.sources || [], questions: res.questions || [] });
     state.answers = {};
