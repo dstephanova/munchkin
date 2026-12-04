@@ -1454,8 +1454,8 @@ function todayPhase() {
   if (!cycleOn() || !state.cycle?.starts?.length) return null;
   return phaseOn(iso(new Date()), state.cycle);
 }
-// When might you reach your goal weight? Uses your real trend once there are 2+ weeks of weigh-ins,
-// otherwise the pace you picked in Goals.
+// When might you reach your goal weight? Uses your calorie trend (last 7 days of eating),
+// then your weigh-in trend if there's no food data, then the pace you picked in Goals.
 function goalForecast() {
   const prof = state.goals?.profile;
   const target = Number(prof?.goalWeight);
@@ -1471,8 +1471,9 @@ function goalForecast() {
   const span = recent.length >= 4 ? Math.round((new Date(recent[recent.length - 1].date) - new Date(recent[0].date)) / 86400000) : 0;
   // what to trust: 1) your real weight trend, 2) this week's eating, 3) the pace picked in Goals
   let rate, source;
-  if (span >= 14 && weeklyChange(w) != null) { rate = weeklyChange(w); source = "trend"; }
-  else if (state.week && state.week.days >= 2) { rate = Math.round(state.week.kgWeek * 100) / 100; source = "week"; }
+  // your eating (calorie) trend first: the scale wobbles with water, so it only steps in when there's no food data
+  if (state.week && state.week.days >= 2) { rate = Math.round(state.week.kgWeek * 100) / 100; source = "week"; }
+  else if (span >= 14 && weeklyChange(w) != null) { rate = weeklyChange(w); source = "trend"; }
   else { rate = (PACES.find((x) => x[0] === paceOf(prof || {})) || [, , 0])[2]; source = "plan"; }
   const goingRight = rate && Math.sign(rate) === Math.sign(need);
   if (!goingRight) {
