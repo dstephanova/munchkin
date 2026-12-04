@@ -1413,7 +1413,7 @@ function lostCardHTML() {
         <div class="scale-head"><small class="lost-label">⚖️ On the scale</small><button class="info-btn" data-action="scale-info" aria-label="Why the scale and the fat number differ">ⓘ</button></div>
         <p class="scale-nums"><strong>${gp.start.toFixed(1)}</strong> → <strong>${gp.now.toFixed(1)} kg</strong> · goal ${gp.target} kg</p>
         <div class="goal-bar" role="progressbar" aria-valuenow="${gp.pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${gp.pct}%"></span></div>
-        <p class="scale-left">${gp.leftKg ? `<strong>${gp.leftKg.toFixed(1)} kg left</strong> from your last weigh-in (${d(gp.lastDate)})` : "🎉 You've reached your goal weight!"}</p>
+        <p class="scale-left">${gp.leftKg ? `<strong>${gp.leftKg.toFixed(1)} kg left ≈ ${Math.round(gp.leftKg * KCAL_PER_KG).toLocaleString()} kcal</strong> from your last weigh-in (${d(gp.lastDate)})` : "🎉 You've reached your goal weight!"}</p>
         ${state.scaleInfo ? `<p class="help">The scale also counts water, food in your tummy and salt, so it moves faster at the start and jumps around day to day. The fat number above moves slower but steadier. Weigh in the morning for calmer numbers.</p>` : ""}
       </div>`;
     })()}
@@ -1528,7 +1528,7 @@ function tilesHTML() {
   const gp = goalProgress();
   const runs = computeRuns(), run = runs[runs.length - 1];
   const fat = run && run.net > 0 ? ` · 🔥 ${(run.net / KCAL_PER_KG).toFixed(1)} kg fat burned` : "";
-  const goalLine = gp && gp.leftKg ? `<button class="goal-line-today" data-action="body"><span>⚖️ ${gp.leftKg.toFixed(1)} kg left${fat}</span><span class="goal-bar small"><span style="width:${gp.pct}%"></span></span></button>` : "";
+  const goalLine = gp && gp.leftKg ? `<button class="goal-line-today" data-action="body"><span>⚖️ ${gp.leftKg.toFixed(1)} kg left (≈ ${Math.round(gp.leftKg * KCAL_PER_KG / 100) / 10}k kcal)${fat}</span><span class="goal-bar small"><span style="width:${gp.pct}%"></span></span></button>` : "";
   return `<div class="tiles ${c ? "two" : ""}">${bodyCardHTML()}${c}</div>${goalLine}${cycleNoteHTML()}`;
 }
 function weightChartSVG(points, marks, from, to, proj = null) {
