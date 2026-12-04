@@ -1377,25 +1377,21 @@ function welcomeBackHTML() {
     <div class="btn-row"><button class="btn small" data-action="run-join" data-date="${r.start}">Keep counting</button><button class="btn ghost small" data-action="run-new" data-date="${r.start}">Start new</button></div></div>`;
 }
 // How far along the way to your goal weight the current run is: start = your weight trend when the run began
-// Progress toward your goal weight. Two ways to measure the whole way:
-// - "now" (default): what you've lost so far + what's still left from your current weight to the goal
-// - "start": from your weight when this run began to the goal
+// The scale part: from your weight when this run began to your goal, and what's left from your LAST weigh-in
 function goalProgress() {
   const runs = computeRuns();
   const target = Number(state.goals?.profile?.goalWeight);
-  if (!runs.length || !(target > 30)) return null;
-  const r = runs[runs.length - 1];
   const w = state.body?.weights || [];
-  const before = [...w].reverse().find((e) => e.date <= r.start);
-  const start = before ? before.trend : w.length ? w[0].trend : Number(state.goals.profile.weight);
-  const current = w.length ? w[w.length - 1].trend : Number(state.goals.profile.weight);
-  const lostKg = Math.max(0, r.net) / KCAL_PER_KG;
-  const leftKg = Math.max(0, Math.round((current - target) * 10) / 10);
-  const mode = state.runsPrefs?.progressMode === "start" ? "start" : "now";
-  const needKg = mode === "start" ? Math.round((start - target) * 10) / 10 : Math.round((lostKg + leftKg) * 10) / 10;
-  if (!(needKg > 0.2)) return null;
-  return { mode, start, current, target, needKg, leftKg, needKcal: Math.round(needKg * KCAL_PER_KG), lostKg, net: r.net,
-    pct: Math.min(100, Math.round((lostKg / needKg) * 100)) };
+  if (!(target > 30) || !w.length) return null;
+  const r = runs[runs.length - 1];
+  const last = w[w.length - 1];
+  const before = r ? [...w].reverse().find((e) => e.date <= r.start) : null;
+  const startEntry = before || (r ? w.find((e) => e.date >= r.start) : null) || w[0];
+  const start = startEntry.kg, now = last.kg;
+  const leftKg = Math.max(0, Math.round((now - target) * 10) / 10);
+  const wayKg = start - target;
+  const pct = wayKg > 0 ? Math.max(0, Math.min(100, Math.round(((start - now) / wayKg) * 100))) : (leftKg ? 0 : 100);
+  return { start, now, target, leftKg, pct, lastDate: last.date, startDate: startEntry.date };
 }
 function lostCardHTML() {
   const runs = computeRuns();
@@ -1403,21 +1399,24 @@ function lostCardHTML() {
   const r = runs[runs.length - 1], lost = r.net >= 0;
   const earlier = runs.slice(0, -1).reverse();
   return `<section class="card lost-card">
-    <h2>📉 Lost so far</h2>
+    <h2>📉 Your progress</h2>
     ${welcomeBackHTML()}
-    ${(() => {
-      const gp = goalProgress();
-      if (!gp) return `<div class="lost-big"><strong>${lost ? "−" : "+"}${Math.abs(r.net).toLocaleString()} kcal</strong><span>≈ ${kgFat(r.net)} kg of fat ${lost ? "lost" : "gained"}</span></div>`;
-      return `<div class="lost-big"><strong>${lost ? "−" : "+"}${Math.abs(r.net).toLocaleString()} <small>/ −${gp.needKcal.toLocaleString()} kcal</small></strong>
-        <div class="goal-bar" role="progressbar" aria-valuenow="${gp.pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${gp.pct}%"></span></div>
-        <span>${gp.lostKg.toFixed(1)} kg of ${gp.needKg.toFixed(1)} kg to your goal (${gp.target} kg) · ${gp.pct}%</span></div>
-        <p class="help">${gp.mode === "now"
-          ? `Worked out from your current weight (${gp.current.toFixed(1)} kg): ${gp.leftKg.toFixed(1)} kg still to go. <button class="link-btn" data-action="progress-mode" data-mode="start">Measure from my start weight (${gp.start.toFixed(1)} kg) instead</button>`
-          : `Measured from your start weight (${gp.start.toFixed(1)} kg). <button class="link-btn" data-action="progress-mode" data-mode="now">Use my current weight instead</button>`}</p>`;
-    })()}
+    <div class="lost-big"><small class="lost-label">🔥 Fat burned</small><strong>${lost ? "−" : "+"}${Math.abs(r.net).toLocaleString()} kcal</strong><span>≈ ${kgFat(r.net)} kg of fat ${lost ? "burned" : "gained"}</span></div>
     <p class="help">${r.days ? `Since ${fromIso(r.start).toLocaleDateString("en-GB", { day: "numeric", month: "long" })} · ${r.days} logged day${r.days === 1 ? "" : "s"}.` : "Fresh start! Counting begins with today, once it's over."} What your body used (upkeep + bonus) minus what you ate. Today counts once it's over; days you didn't log are skipped.</p>
     ${r.joined.map((d) => `<p class="help run-line">Joined across a break before ${fromIso(d).toLocaleDateString("en-GB", { day: "numeric", month: "short" })} · <button class="link-btn" data-action="run-split" data-date="${d}">Split here</button></p>`).join("")}
     ${earlier.length ? `<div class="runs-earlier"><small>Earlier</small>${earlier.map((e, i) => `<p class="run-line">${runRange(e)}: ${e.net >= 0 ? "−" : "+"}${Math.abs(e.net).toLocaleString()} kcal (≈ ${kgFat(e.net)} kg) ${i === 0 && e.end ? `<button class="link-btn" data-action="run-join" data-date="${runs[runs.length - 1].start}" data-prev="${e.end}">Join with the next</button>` : ""}</p>`).join("")}</div>` : ""}
+    ${(() => {
+      const gp = goalProgress();
+      if (!gp) return "";
+      const d = (x) => fromIso(x).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+      return `<div class="scale-part">
+        <div class="scale-head"><small class="lost-label">⚖️ On the scale</small><button class="info-btn" data-action="scale-info" aria-label="Why the scale and the fat number differ">ⓘ</button></div>
+        <p class="scale-nums"><strong>${gp.start.toFixed(1)}</strong> → <strong>${gp.now.toFixed(1)} kg</strong> · goal ${gp.target} kg</p>
+        <div class="goal-bar" role="progressbar" aria-valuenow="${gp.pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${gp.pct}%"></span></div>
+        <p class="scale-left">${gp.leftKg ? `<strong>${gp.leftKg.toFixed(1)} kg left</strong> from your last weigh-in (${d(gp.lastDate)})` : "🎉 You've reached your goal weight!"}</p>
+        ${state.scaleInfo ? `<p class="help">The scale also counts water, food in your tummy and salt, so it moves faster at the start and jumps around day to day. The fat number above moves slower but steadier. Weigh in the morning for calmer numbers.</p>` : ""}
+      </div>`;
+    })()}
     <div class="btn-row">${state.runFreshAsk ? `<span class="mf-ask">Start counting from today? <button class="btn danger small" data-action="run-fresh">Yes</button><button class="btn ghost small" data-action="run-fresh-no">No</button></span>` : `<button class="btn ghost small" data-action="run-fresh-ask">Start fresh</button>`}</div>
   </section>`;
 }
@@ -1527,7 +1526,9 @@ function cycleNoteHTML() {
 function tilesHTML() {
   const c = cycleCardHTML();
   const gp = goalProgress();
-  const goalLine = gp ? `<button class="goal-line-today" data-action="body"><span>📉 ${gp.lostKg.toFixed(1)} / ${gp.needKg.toFixed(1)} kg to your goal</span><span class="goal-bar small"><span style="width:${gp.pct}%"></span></span></button>` : "";
+  const runs = computeRuns(), run = runs[runs.length - 1];
+  const fat = run && run.net > 0 ? ` · 🔥 ${(run.net / KCAL_PER_KG).toFixed(1)} kg fat burned` : "";
+  const goalLine = gp && gp.leftKg ? `<button class="goal-line-today" data-action="body"><span>⚖️ ${gp.leftKg.toFixed(1)} kg left${fat}</span><span class="goal-bar small"><span style="width:${gp.pct}%"></span></span></button>` : "";
   return `<div class="tiles ${c ? "two" : ""}">${bodyCardHTML()}${c}</div>${goalLine}${cycleNoteHTML()}`;
 }
 function weightChartSVG(points, marks, from, to, proj = null) {
@@ -2319,6 +2320,8 @@ $app.addEventListener("click", async (ev) => {
   } else if (a === "level-snooze") {
     try { localStorage.setItem("munchkin.levelSnooze", shiftDate(iso(new Date()), 7)); } catch {}
     render();
+  } else if (a === "scale-info") {
+    state.scaleInfo = !state.scaleInfo; const y = window.scrollY; render(); window.scrollTo(0, y);
   } else if (a === "progress-mode") {
     const mode = el.dataset.mode;
     await saveRunsPrefs((P) => { P.progressMode = mode; });

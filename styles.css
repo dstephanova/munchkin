@@ -781,3 +781,10 @@ body.dragging { overflow: hidden; }
 .goal-bar.small { height: 6px; margin: 0; flex: 1; max-width: 120px; }
 .goal-line-today { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; margin: 10px 0 0; padding: 0 6px; font-size: .85rem; font-weight: 800; color: var(--ink); }
 .lost-card .help .link-btn { display: inline; text-align: left; padding: 0; margin: 0; font-size: inherit; }
+.lost-label { color: var(--muted); font-weight: 800; font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; }
+.scale-part { background: var(--surface-2); border-radius: 16px; padding: 12px; margin: 10px 0; display: grid; gap: 4px; }
+.scale-head { display: flex; justify-content: space-between; align-items: center; }
+.scale-nums { margin: 0; font-size: 1rem; color: var(--muted); }
+.scale-nums strong { color: var(--ink); font-family: var(--font-display); font-size: 1.15rem; }
+.scale-left { margin: 0; font-size: .9rem; color: var(--muted); }
+.scale-left strong { color: var(--accent-deep); }
