@@ -1529,7 +1529,7 @@ function tilesHTML() {
   const runs = computeRuns(), run = runs[runs.length - 1];
   const fat = run && run.net > 0 ? ` · 🔥 ${(run.net / KCAL_PER_KG).toFixed(1)} kg fat burned` : "";
   const goalLine = gp && gp.leftKg ? `<button class="goal-line-today" data-action="body"><span>⚖️ ${gp.leftKg.toFixed(1)} kg left (≈ ${Math.round(gp.leftKg * KCAL_PER_KG / 100) / 10}k kcal)${fat}</span><span class="goal-bar small"><span style="width:${gp.pct}%"></span></span></button>` : "";
-  return `<div class="tiles ${c ? "two" : ""}">${bodyCardHTML()}${c}</div>${goalLine}${cycleNoteHTML()}`;
+  return `<div class="tiles ${c ? "two" : ""}">${bodyCardHTML()}${c}</div>${cycleNoteHTML()}`;
 }
 function weightChartSVG(points, marks, from, to, proj = null) {
   const W = 340, H = 170, pl = 34, pr = 10, pt = 10, pb = 22;
